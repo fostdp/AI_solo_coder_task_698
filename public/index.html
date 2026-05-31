@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>古代回回炮抛石模拟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a0a00;
+    color: #e8d5b0;
+    font-family: 'SimSun', 'STSong', serif;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  #header {
+    background: linear-gradient(180deg, #2a1500 0%, #1a0a00 100%);
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid #8b4513;
+    flex-shrink: 0;
+  }
+  #header h1 {
+    font-size: 22px;
+    color: #ffd700;
+    text-shadow: 2px 2px 4px #000;
+    letter-spacing: 4px;
+  }
+  #score-display {
+    font-size: 18px;
+    color: #ffd700;
+    text-shadow: 1px 1px 2px #000;
+  }
+  #game-area {
+    flex: 1;
+    display: flex;
+    position: relative;
+    min-height: 0;
+  }
+  #canvas-container {
+    flex: 1;
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #sidebar {
+    width: 280px;
+    background: linear-gradient(180deg, #2a1500, #1a0a00);
+    border-left: 2px solid #8b4513;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .panel {
+    background: rgba(139, 69, 19, 0.3);
+    border: 1px solid #8b4513;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .panel-title {
+    color: #ffd700;
+    font-size: 14px;
+    margin-bottom: 8px;
+    text-align: center;
+    letter-spacing: 2px;
+    border-bottom: 1px solid #8b451366;
+    padding-bottom: 4px;
+  }
+  .control-group {
+    margin-bottom: 8px;
+  }
+  .control-group label {
+    display: block;
+    font-size: 12px;
+    color: #c4a87a;
+    margin-bottom: 3px;
+  }
+  .control-group .value-display {
+    float: right;
+    color: #ffd700;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    background: #3d2010;
+    border-radius: 3px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffd700;
+    cursor: pointer;
+    border: 2px solid #8b4513;
+  }
+  #launch-btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 18px;
+    font-family: 'SimSun', 'STSong', serif;
+    background: linear-gradient(180deg, #b8860b, #8b4513);
+    color: #ffd700;
+    border: 2px solid #ffd700;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: 6px;
+    text-shadow: 1px 1px 2px #000;
+    transition: all 0.2s;
+  }
+  #launch-btn:hover {
+    background: linear-gradient(180deg, #daa520, #b8860b);
+    transform: scale(1.02);
+  }
+  #launch-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+  #result-panel {
+    display: none;
+  }
+  #result-panel.show {
+    display: block;
+  }
+  .result-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 2px 0;
+    border-bottom: 1px dashed #8b451366;
+  }
+  .result-item .val {
+    color: #ffd700;
+  }
+  #hit-msg {
+    text-align: center;
+    font-size: 16px;
+    color: #ff4444;
+    font-weight: bold;
+    min-height: 20px;
+    text-shadow: 1px 1px 2px #000;
+  }
+  .history-item {
+    font-size: 11px;
+    padding: 4px 0;
+    border-bottom: 1px solid #8b451333;
+  }
+  .history-item .h-score {
+    color: #ffd700;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<div id="header">
+  <h1>古代回回炮抛石模拟</h1>
+  <div id="score-display">总得分: <span id="total-score">0</span></div>
+</div>
+<div id="game-area">
+  <div id="canvas-container">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+  <div id="sidebar">
+    <div class="panel">
+      <div class="panel-title">古代兵器库</div>
+      <div class="control-group">
+        <label>选择兵器</label>
+        <select id="weapon-select" style="width:100%;padding:6px;background:#3d2817;color:#f0d8a0;border:1px solid #6b4423;border-radius:4px;">
+          <option value="">-- 自定义 --</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>配重重量 <span class="value-display" id="cw-val">2000 斤</span></label>
+        <input type="range" id="counterweight" min="500" max="5000" value="2000" step="100">
+      </div>
+      <div class="control-group">
+        <label>抛射角度 <span class="value-display" id="angle-val">45°</span></label>
+        <input type="range" id="launch-angle" min="25" max="75" value="45" step="1">
+      </div>
+      <div class="control-group">
+        <label>石弹重量 <span class="value-display" id="stone-val">100 斤</span></label>
+        <input type="range" id="stone-mass" min="30" max="300" value="100" step="10">
+      </div>
+      <div class="control-group">
+        <label>臂杆长度 <span class="value-display" id="arm-val">4 丈</span></label>
+        <input type="range" id="arm-length" min="2" max="8" value="4" step="0.5">
+      </div>
+      <div class="control-group">
+        <label>释放速度 <span class="value-display" id="release-val">100 %</span></label>
+        <input type="range" id="release-speed" min="20" max="100" value="100" step="5">
+      </div>
+      <div class="control-group">
+        <label>风力方向 <span class="value-display" id="wind-val">0 级</span></label>
+        <input type="range" id="wind-force" min="-5" max="5" value="0" step="1">
+      </div>
+      <button id="launch-btn" onclick="launchStone()">发 射</button>
+    </div>
+
+    <div id="hit-msg"></div>
+
+    <div class="panel" id="result-panel">
+      <div class="panel-title">弹道数据</div>
+      <div class="result-item"><span>初速度</span><span class="val" id="r-velocity">-</span></div>
+      <div class="result-item"><span>动能</span><span class="val" id="r-energy">-</span></div>
+      <div class="result-item"><span>最大高度</span><span class="val" id="r-height">-</span></div>
+      <div class="result-item"><span>射程</span><span class="val" id="r-range">-</span></div>
+      <div class="result-item"><span>飞行时间</span><span class="val" id="r-time">-</span></div>
+      <div class="result-item"><span>命中区域</span><span class="val" id="r-zone">-</span></div>
+      <div class="result-item"><span>本次得分</span><span class="val" id="r-score">-</span></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">射程曲线分析
+        <button id="btn-gen-curve" onclick="generateRangeCurve()" style="float:right;font-size:11px;padding:2px 8px;">生成</button>
+      </div>
+      <canvas id="curveCanvas" width="280" height="150" style="width:100%;background:#1a0f08;border:1px solid #6b4423;border-radius:4px;"></canvas>
+      <div id="curve-info" style="font-size:11px;color:#a08868;margin-top:5px;">
+        点击「生成」查看不同角度的射程曲线
+      </div>
+    </div>
+
+    <div class="panel" style="flex:1; min-height:100px;">
+      <div class="panel-title">射击记录</div>
+      <div id="history-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="weapon-physics.js"></script>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const trebuchet = AncientSiegePhysics.WeaponFactory.create('回回炮');
+
+const WORLD_W = 1600;
+const WORLD_H = 800;
+const GROUND_Y = 620;
+const GRAVITY = AncientSiegePhysics.GRAVITY;
+const PX_PER_METER = 12;
+
+const TREBUCHET_X = 180;
+const WALL_X = 1150;
+const WALL_W = 55;
+const WALL_H = 240;
+const WALL_TOP = GROUND_Y - WALL_H;
+
+let gameState = 'idle';
+let armAngle = -Math.PI * 0.42;
+let targetArmAngle = -Math.PI * 0.42;
+let stonePos = null;
+let stoneVel = null;
+let trajectory = [];
+let totalScore = 0;
+let shotHistory = [];
+let currentShot = null;
+let impactEffect = null;
+let dustParticles = [];
+let fireParticles = [];
+let wallDamage = [];
+let windForce = 0;
+let releaseSpeed = 1.0;
+
+function resizeCanvas() {
+  const container = document.getElementById('canvas-container');
+  canvas.width = container.clientWidth * window.devicePixelRatio;
+  canvas.height = container.clientHeight * window.devicePixelRatio;
+  ctx.setTransform(
+    canvas.width / WORLD_W, 0, 0,
+    canvas.height / WORLD_H, 0, 0
+  );
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const cwSlider = document.getElementById('counterweight');
+const angleSlider = document.getElementById('launch-angle');
+const stoneSlider = document.getElementById('stone-mass');
+const armSlider = document.getElementById('arm-length');
+const releaseSlider = document.getElementById('release-speed');
+const windSlider = document.getElementById('wind-force');
+
+cwSlider.oninput = () => { document.getElementById('cw-val').textContent = cwSlider.value + ' 斤'; if(gameState==='idle') drawScene(); };
+angleSlider.oninput = () => { document.getElementById('angle-val').textContent = angleSlider.value + '°'; if(gameState==='idle') drawScene(); };
+stoneSlider.oninput = () => { document.getElementById('stone-val').textContent = stoneSlider.value + ' 斤'; if(gameState==='idle') drawScene(); };
+armSlider.oninput = () => { document.getElementById('arm-val').textContent = armSlider.value + ' 丈'; if(gameState==='idle') drawScene(); };
+releaseSlider.oninput = () => {
+  const v = parseInt(releaseSlider.value);
+  document.getElementById('release-val').textContent = v + ' %';
+  releaseSpeed = v / 100;
+  if(gameState==='idle') drawScene();
+};
+windSlider.oninput = () => {
+  const v = parseInt(windSlider.value);
+  const dir = v > 0 ? '→' : v < 0 ? '←' : '';
+  document.getElementById('wind-val').textContent = v === 0 ? '0 级' : Math.abs(v) + ' 级 ' + dir;
+  windForce = v;
+  if(gameState==='idle') drawScene();
+};
+
+const weaponSelect = document.getElementById('weapon-select');
+let ancientWeaponsList = [];
+
+async function loadAncientWeapons() {
+  try {
+    const res = await fetch('/api/ancient-weapons');
+    ancientWeaponsList = await res.json();
+    ancientWeaponsList.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = `${w.name} (${w.era})`;
+      weaponSelect.appendChild(opt);
+    });
+  } catch (e) {
+    console.log('古代兵器加载失败:', e);
+  }
+}
+
+weaponSelect.onchange = () => {
+  const weaponId = weaponSelect.value;
+  if (!weaponId) return;
+  const weapon = ancientWeaponsList.find(w => w.id == weaponId);
+  if (weapon) {
+    cwSlider.value = weapon.counterweight || 2000;
+    angleSlider.value = weapon.default_launch_angle || 45;
+    stoneSlider.value = weapon.default_stone_mass || 100;
+    armSlider.value = weapon.default_arm_length || 4;
+    document.getElementById('cw-val').textContent = cwSlider.value + ' 斤';
+    document.getElementById('angle-val').textContent = angleSlider.value + '°';
+    document.getElementById('stone-val').textContent = stoneSlider.value + ' 斤';
+    document.getElementById('arm-val').textContent = armSlider.value + ' 丈';
+    if (gameState === 'idle') drawScene();
+  }
+};
+
+let currentCurveData = null;
+
+async function generateRangeCurve() {
+  const params = getParams();
+  try {
+    const res = await fetch('/api/range-curve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseParams: params, angleFrom: 25, angleTo: 70, angleStep: 2 })
+    });
+    const data = await res.json();
+    currentCurveData = data;
+    drawRangeCurve(data);
+    document.getElementById('curve-info').innerHTML = 
+      `最佳角度: <b>${data.optimalAngle}°</b> | 最大射程: <b>${data.maxRange.toFixed(1)}步</b>`;
+  } catch (e) {
+    console.log('生成曲线失败:', e);
+  }
+}
+
+function drawRangeCurve(data) {
+  const cv = document.getElementById('curveCanvas');
+  const ctx = cv.getContext('2d');
+  const w = cv.width;
+  const h = cv.height;
+  const pad = { left: 40, right: 20, top: 15, bottom: 25 };
+  const graphW = w - pad.left - pad.right;
+  const graphH = h - pad.top - pad.bottom;
+
+  ctx.fillStyle = '#1a0f08';
+  ctx.fillRect(0, 0, w, h);
+
+  const maxRange = Math.max(...data.curve.map(d => d.range)) * 1.1;
+  const minRange = 0;
+
+  ctx.strokeStyle = '#3a2515';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.left, pad.top);
+  ctx.lineTo(pad.left, h - pad.bottom);
+  ctx.lineTo(w - pad.right, h - pad.bottom);
+  ctx.stroke();
+
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (graphH / 4) * i;
+    ctx.strokeStyle = '#2a1a0a';
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(w - pad.right, y);
+    ctx.stroke();
+    const val = Math.round(maxRange - (maxRange / 4) * i);
+    ctx.fillStyle = '#8a6848';
+    ctx.font = '9px Arial';
+    ctx.textAlign = 'right';
+    ctx.fillText(val, pad.left - 3, y + 3);
+  }
+
+  for (let i = 25; i <= 70; i += 10) {
+    const x = pad.left + ((i - 25) / 45) * graphW;
+    ctx.fillStyle = '#8a6848';
+    ctx.font = '9px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(i + '°', x, h - pad.bottom + 12);
+  }
+
+  ctx.strokeStyle = '#d4a060';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.curve.forEach((d, i) => {
+    const x = pad.left + ((d.angle - 25) / 45) * graphW;
+    const y = pad.top + graphH - ((d.range - minRange) / (maxRange - minRange)) * graphH;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  const optPoint = data.curve.find(d => d.angle === data.optimalAngle);
+  if (optPoint) {
+    const ox = pad.left + ((optPoint.angle - 25) / 45) * graphW;
+    const oy = pad.top + graphH - ((optPoint.range - minRange) / (maxRange - minRange)) * graphH;
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffcc00';
+    ctx.font = 'bold 10px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('★', ox, oy - 8);
+  }
+
+  const currentAngle = parseFloat(angleSlider.value);
+  const currentPoint = data.curve.find(d => d.angle === currentAngle);
+  if (currentPoint) {
+    const cx = pad.left + ((currentAngle - 25) / 45) * graphW;
+    const cy = pad.top + graphH - ((currentPoint.range - minRange) / (maxRange - minRange)) * graphH;
+    ctx.fillStyle = '#ff6644';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff6644';
+    ctx.font = '10px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText('当前', cx + 8, cy + 4);
+  }
+
+  ctx.fillStyle = '#a08060';
+  ctx.font = '10px SimSun';
+  ctx.textAlign = 'center';
+  ctx.fillText('射程-角度曲线', w / 2, 10);
+}
+
+function getParams() {
+  return {
+    counterweight: parseFloat(cwSlider.value),
+    launchAngle: parseFloat(angleSlider.value),
+    stoneMass: parseFloat(stoneSlider.value),
+    armLength: parseFloat(armSlider.value),
+    releaseSpeed: parseFloat(releaseSlider.value) / 100,
+    windForce: parseFloat(windSlider.value)
+  };
+}
+
+function getLaunchStartPos(params) {
+  const pivotX = TREBUCHET_X;
+  const pivotY = GROUND_Y - params.armLength * PX_PER_METER * 0.8 - 30;
+  const alpha = params.launchAngle * Math.PI / 180;
+  return {
+    x: pivotX + params.armLength * PX_PER_METER * 0.85 * Math.cos(alpha),
+    y: pivotY - params.armLength * PX_PER_METER * 0.85 * Math.sin(alpha),
+    groundY: GROUND_Y
+  };
+}
+
+function calcLaunchVelocity(params) {
+  return trebuchet.lever.calcLaunchVelocity(params);
+}
+
+function calcKineticEnergy(params, v0) {
+  return trebuchet.lever.calcKineticEnergy(params.stoneMass, v0);
+}
+
+function calcTrajectory(params) {
+  const startPos = getLaunchStartPos(params);
+  const result = trebuchet.fire(params, startPos, PX_PER_METER);
+  
+  return {
+    points: result.trajectory,
+    velocity: result.velocity,
+    vx: result.velocityX,
+    vy: result.velocityY,
+    kineticEnergy: result.kineticEnergy,
+    momentum: result.momentum,
+    maxHeight: result.maxHeight,
+    rangeDistance: result.rangeDistance,
+    flightTime: result.flightTime
+  };
+}
+
+function checkHit(landX, landY) {
+  const wallLeft = WALL_X;
+  const wallRight = WALL_X + WALL_W;
+  const wallTop = WALL_TOP;
+  const wallCenterY = GROUND_Y - WALL_H / 2;
+
+  if (landX >= wallLeft - 5 && landX <= wallRight + 5) {
+    if (landY >= wallTop && landY <= GROUND_Y) {
+      if (landY <= wallTop + 35) return { zone: 'wall_top', score: 75 };
+      if (landY <= wallCenterY) return { zone: 'wall_upper', score: 100 };
+      return { zone: 'wall_lower', score: 50 };
+    }
+  }
+  const distLeft = Math.abs(landX - wallLeft);
+  const distRight = Math.abs(landX - wallRight);
+  const minDist = Math.min(distLeft, distRight);
+  if (minDist < 50 && landY < GROUND_Y - 5 && landY > wallTop) return { zone: 'near_miss', score: 25 };
+  return { zone: 'miss', score: 0 };
+}
+
+function drawSky() {
+  const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  grad.addColorStop(0, '#0a0e1a');
+  grad.addColorStop(0.2, '#141e3a');
+  grad.addColorStop(0.5, '#2a3040');
+  grad.addColorStop(0.8, '#4a3a2a');
+  grad.addColorStop(1, '#6a4a20');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, WORLD_W, GROUND_Y);
+
+  ctx.fillStyle = '#ffffff22';
+  const stars = [
+    [120,40,12],[280,70,9],[420,30,11],[560,90,8],[680,55,10],
+    [820,35,13],[950,80,7],[1050,45,9],[1250,65,11],[1380,25,8],
+    [1450,95,7],[200,120,6],[500,110,8],[800,120,6],[1100,100,7]
+  ];
+  stars.forEach(([x,y,r]) => {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+  });
+
+  ctx.fillStyle = '#ffeecc18';
+  ctx.beginPath(); ctx.arc(1350, 80, 40, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffeecc30';
+  ctx.beginPath(); ctx.arc(1350, 80, 25, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffeedd55';
+  ctx.beginPath(); ctx.arc(1350, 80, 14, 0, Math.PI*2); ctx.fill();
+}
+
+function drawMountains() {
+  ctx.fillStyle = '#1a2a1a';
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  [[0,460],[100,400],[220,430],[380,370],[520,410],[680,360],[850,395],[1000,355],[1150,385],[1300,365],[1450,400],[1600,440]].forEach(([x,y]) => ctx.lineTo(x,y));
+  ctx.lineTo(WORLD_W, GROUND_Y);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#15220f';
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  [[0,480],[120,440],[280,460],[450,420],[600,450],[780,410],[950,440],[1100,415],[1280,445],[1420,430],[1600,460]].forEach(([x,y]) => ctx.lineTo(x,y));
+  ctx.lineTo(WORLD_W, GROUND_Y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGround() {
+  const grad = ctx.createLinearGradient(0, GROUND_Y, 0, WORLD_H);
+  grad.addColorStop(0, '#4a3a1a');
+  grad.addColorStop(0.15, '#3a2a10');
+  grad.addColorStop(1, '#2a1a08');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, GROUND_Y, WORLD_W, WORLD_H - GROUND_Y);
+
+  ctx.strokeStyle = '#5a4a2a44';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < WORLD_W; x += 20) {
+    const h = 2 + Math.random() * 4;
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y);
+    ctx.lineTo(x + 3, GROUND_Y - h);
+    ctx.stroke();
+  }
+}
+
+function drawDistanceMarkers() {
+  ctx.font = '10px SimSun';
+  ctx.textAlign = 'center';
+  const pivotX = TREBUCHET_X;
+  for (let d = 20; d <= 140; d += 20) {
+    const x = pivotX + d * PX_PER_METER;
+    if (x > WORLD_W - 20) break;
+    ctx.fillStyle = x >= WALL_X && x <= WALL_X + WALL_W ? '#ff666644' : '#8a7a5a44';
+    ctx.fillText(d + '步', x, GROUND_Y + 14);
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y);
+    ctx.lineTo(x, GROUND_Y + 4);
+    ctx.strokeStyle = '#6a5a3a44';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+}
+
+function drawTrebuchet(armAng) {
+  const params = getParams();
+  const baseX = TREBUCHET_X;
+  const baseY = GROUND_Y;
+  const armLen = params.armLength * PX_PER_METER;
+  const shortEnd = armLen * 0.3;
+  const longEnd = armLen * 0.85;
+  const pivotX = baseX;
+  const pivotY = baseY - armLen * 0.55 - 30;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(baseX, baseY + 5, 65, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const baseGrad = ctx.createLinearGradient(baseX - 55, baseY - 18, baseX + 55, baseY);
+  baseGrad.addColorStop(0, '#5a4020');
+  baseGrad.addColorStop(0.5, '#7a6040');
+  baseGrad.addColorStop(1, '#3a2008');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(baseX - 55, baseY - 15, 110, 17);
+  ctx.strokeStyle = '#2a1000';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(baseX - 55, baseY - 15, 110, 17);
+
+  ctx.strokeStyle = '#5a3a1a';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(baseX - 40, baseY - 12); ctx.lineTo(pivotX, pivotY + 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(baseX + 40, baseY - 12); ctx.lineTo(pivotX, pivotY + 6); ctx.stroke();
+  ctx.strokeStyle = '#8a6a4a';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(baseX - 40, baseY - 12); ctx.lineTo(pivotX, pivotY + 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(baseX + 40, baseY - 12); ctx.lineTo(pivotX, pivotY + 6); ctx.stroke();
+
+  ctx.strokeStyle = '#4a3020';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(baseX - 40, baseY - 12); ctx.lineTo(baseX - 40, baseY - 30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(baseX + 40, baseY - 12); ctx.lineTo(baseX + 40, baseY - 30); ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(baseX - 40, baseY - 30); ctx.lineTo(baseX + 40, baseY - 30); ctx.stroke();
+
+  ctx.fillStyle = '#5a4020';
+  ctx.beginPath();
+  ctx.arc(pivotX, pivotY, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3a2010';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#9a7a4a';
+  ctx.beginPath();
+  ctx.arc(pivotX, pivotY, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6a5030';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const cwX = pivotX - shortEnd * Math.cos(armAng);
+  const cwY = pivotY - shortEnd * Math.sin(armAng);
+  const tipX = pivotX + longEnd * Math.cos(armAng);
+  const tipY = pivotY - longEnd * Math.sin(armAng);
+
+  const armGrad = ctx.createLinearGradient(cwX, cwY, tipX, tipY);
+  armGrad.addColorStop(0, '#7a5a3a');
+  armGrad.addColorStop(0.5, '#9a7a5a');
+  armGrad.addColorStop(1, '#6a4a2a');
+  ctx.strokeStyle = armGrad;
+  ctx.lineWidth = 13;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cwX, cwY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.strokeStyle = '#5a3a1a';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(cwX, cwY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#5a4030';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cwX, cwY);
+  ctx.quadraticCurveTo(cwX - 6, cwY + 18, cwX, cwY + 36);
+  ctx.stroke();
+  ctx.strokeStyle = '#7a6050';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cwX - 3, cwY + 3);
+  ctx.quadraticCurveTo(cwX - 9, cwY + 18, cwX - 3, cwY + 33);
+  ctx.stroke();
+
+  const cwSize = 10 + params.counterweight / 200;
+  const cwGrad = ctx.createLinearGradient(cwX - cwSize, cwY + 30, cwX + cwSize, cwY + 55);
+  cwGrad.addColorStop(0, '#5a5a5a');
+  cwGrad.addColorStop(0.3, '#7a7a7a');
+  cwGrad.addColorStop(0.7, '#6a6a6a');
+  cwGrad.addColorStop(1, '#4a4a4a');
+  ctx.fillStyle = cwGrad;
+  ctx.beginPath();
+  ctx.roundRect(cwX - cwSize, cwY + 30, cwSize * 2, cwSize * 1.0, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#3a3a3a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cwX - cwSize, cwY + 30, cwSize * 2, cwSize * 1.0, 5);
+  ctx.stroke();
+  ctx.fillStyle = '#a0a0a0';
+  ctx.font = `bold ${Math.max(9, cwSize * 0.5)}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('⚖', cwX, cwY + 30 + cwSize * 0.5);
+
+  if (gameState === 'idle' || gameState === 'swinging') {
+    const slingAng = armAng - Math.PI * 0.35;
+    const slingLen = 35 + params.armLength * 5;
+    const slingEndX = tipX + slingLen * Math.cos(slingAng);
+    const slingEndY = tipY - slingLen * Math.sin(slingAng);
+
+    ctx.strokeStyle = '#9a8a6a';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(slingEndX, slingEndY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (gameState === 'idle') {
+      const stoneSize = 5 + params.stoneMass / 25;
+      const stoneGrad = ctx.createRadialGradient(
+        slingEndX - stoneSize * 0.3, slingEndY - stoneSize * 0.3, 0,
+        slingEndX, slingEndY, stoneSize
+      );
+      stoneGrad.addColorStop(0, '#c0c0c0');
+      stoneGrad.addColorStop(0.4, '#909090');
+      stoneGrad.addColorStop(0.8, '#606060');
+      stoneGrad.addColorStop(1, '#404040');
+      ctx.fillStyle = stoneGrad;
+      ctx.beginPath();
+      ctx.arc(slingEndX, slingEndY, stoneSize, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#3a3a3a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = '#d0b080';
+  ctx.font = 'bold 13px SimSun';
+  ctx.textAlign = 'center';
+  ctx.fillText('回 回 炮', baseX, baseY - 42);
+}
+
+function drawWall() {
+  const wx = WALL_X;
+  const wy = WALL_TOP;
+  const ww = WALL_W;
+  const wh = WALL_H;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(wx + ww/2 + 15, GROUND_Y + 3, ww/2 + 30, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const rampartGrad = ctx.createLinearGradient(wx + ww, wy, wx + ww + 50, wy);
+  rampartGrad.addColorStop(0, '#4a3a2a');
+  rampartGrad.addColorStop(1, '#2a1a0a');
+  ctx.fillStyle = rampartGrad;
+  ctx.fillRect(wx + ww, wy + 8, 50, wh - 8);
+  ctx.fillRect(wx + ww + 25, wy + 35, 35, wh - 35);
+
+  const wallGrad = ctx.createLinearGradient(wx, wy, wx + ww, wy);
+  wallGrad.addColorStop(0, '#6a5a4a');
+  wallGrad.addColorStop(0.3, '#7a6a5a');
+  wallGrad.addColorStop(0.7, '#6a5a4a');
+  wallGrad.addColorStop(1, '#5a4a3a');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(wx, wy, ww, wh);
+
+  const vertGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+  vertGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vertGrad.addColorStop(0.5, 'rgba(0,0,0,0.1)');
+  vertGrad.addColorStop(1, 'rgba(0,0,0,0.2)');
+  ctx.fillStyle = vertGrad;
+  ctx.fillRect(wx, wy, ww, wh);
+
+  ctx.strokeStyle = '#3a2a1a';
+  ctx.lineWidth = 0.8;
+  const brickH = 12;
+  const brickW = 18;
+  for (let row = 0; row < Math.ceil(wh / brickH); row++) {
+    const offset = (row % 2) * brickW / 2;
+    for (let col = -1; col < Math.ceil(ww / brickW) + 1; col++) {
+      const bx = wx + col * brickW + offset;
+      const by = wy + row * brickH;
+      ctx.strokeStyle = `rgba(50, 40, 30, ${0.3 + 0.3 * Math.random()})`;
+      ctx.strokeRect(bx, by, brickW, brickH);
+    }
+  }
+
+  wallDamage.forEach(d => {
+    const damageGrad = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 1.2);
+    damageGrad.addColorStop(0, '#1a0a00');
+    damageGrad.addColorStop(0.6, '#2a1a0a');
+    damageGrad.addColorStop(1, 'rgba(40, 30, 20, 0)');
+    ctx.fillStyle = damageGrad;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0a0500';
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const crenelW = 13;
+  const crenelH = 20;
+  const numCrenels = Math.floor(ww / (crenelW * 2));
+  for (let i = 0; i < numCrenels; i++) {
+    const cx = wx + i * crenelW * 2 + 2;
+    const crenelGrad = ctx.createLinearGradient(cx, wy - crenelH, cx + crenelW, wy);
+    crenelGrad.addColorStop(0, '#5a4a3a');
+    crenelGrad.addColorStop(1, '#4a3a2a');
+    ctx.fillStyle = crenelGrad;
+    ctx.fillRect(cx, wy - crenelH, crenelW, crenelH);
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx, wy - crenelH, crenelW, crenelH);
+  }
+
+  const doorX = wx + ww/2;
+  const doorW = 18;
+  const doorH = 55;
+  const doorGrad = ctx.createLinearGradient(doorX - doorW/2, wy + wh - doorH, doorX + doorW/2, wy + wh);
+  doorGrad.addColorStop(0, '#4a3020');
+  doorGrad.addColorStop(0.5, '#5a4030');
+  doorGrad.addColorStop(1, '#3a2010');
+  ctx.fillStyle = doorGrad;
+  ctx.fillRect(doorX - doorW/2, wy + wh - doorH, doorW, doorH);
+  ctx.strokeStyle = '#2a1505';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(doorX - doorW/2, wy + wh - doorH, doorW, doorH);
+  ctx.fillStyle = '#c0a060';
+  ctx.beginPath();
+  ctx.arc(doorX - 4, wy + wh - doorH/2, 2, 0, Math.PI * 2);
+  ctx.arc(doorX + 4, wy + wh - doorH/2, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  const baseGrad = ctx.createLinearGradient(wx - 20, wy + wh - 25, wx + ww + 20, wy + wh);
+  baseGrad.addColorStop(0, '#6a5a4a');
+  baseGrad.addColorStop(1, '#4a3a2a');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(wx - 20, wy + wh - 25, ww + 40, 12);
+  ctx.strokeStyle = '#3a2a1a';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(wx - 20, wy + wh - 25, ww + 40, 12);
+
+  const flagX = wx + ww/2;
+  const flagY = wy - 25;
+  ctx.strokeStyle = '#5a4a3a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(flagX, flagY);
+  ctx.lineTo(flagX, wy - crenelH - 5);
+  ctx.stroke();
+  const flagGrad = ctx.createLinearGradient(flagX, flagY - 12, flagX + 20, flagY);
+  flagGrad.addColorStop(0, '#c04040');
+  flagGrad.addColorStop(1, '#802020');
+  ctx.fillStyle = flagGrad;
+  ctx.beginPath();
+  ctx.moveTo(flagX, flagY - 12);
+  ctx.lineTo(flagX + 20, flagY - 8);
+  ctx.lineTo(flagX, flagY + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#f0d0a0';
+  ctx.font = 'bold 14px SimSun';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚔ 敌 城 ⚔', wx + ww / 2, wy - 35);
+
+  const firePositions = [[wx + 8, wy + 25], [wx + ww - 8, wy + 45], [wx + 12, wy + 75]];
+  firePositions.forEach(([fx, fy], idx) => {
+    const flicker = Math.sin(Date.now() / 100 + idx) * 2;
+    ctx.fillStyle = 'rgba(255, 150, 50, 0.3)';
+    ctx.beginPath();
+    ctx.arc(fx, fy + flicker, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 100, 30, 0.5)';
+    ctx.beginPath();
+    ctx.arc(fx, fy + flicker, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(fx, fy + flicker, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawTrajectoryPreview() {
+  if (gameState !== 'idle') return;
+  const params = getParams();
+  const traj = calcTrajectory(params);
+  const pts = traj.points;
+
+  ctx.strokeStyle = '#ffd70055';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (pts.length > 1) {
+    const last = pts[pts.length - 1];
+    const hit = checkHit(last.x, last.y);
+    const color = hit.score > 0 ? '#ff440088' : '#ffd70044';
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(last.x - 8, last.y);
+    ctx.lineTo(last.x + 8, last.y);
+    ctx.moveTo(last.x, last.y - 8);
+    ctx.lineTo(last.x, last.y + 8);
+    ctx.stroke();
+  }
+}
+
+function drawStone(x, y, mass) {
+  const r = 3 + mass / 35;
+  const grad = ctx.createRadialGradient(x - r*0.3, y - r*0.3, 0, x, y, r);
+  grad.addColorStop(0, '#aaaaaa');
+  grad.addColorStop(0.6, '#6a6a6a');
+  grad.addColorStop(1, '#3a3a3a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFlyingStone() {
+  if (!stonePos || gameState !== 'flying') return;
+  const params = getParams();
+
+  if (trajectory.length > 1) {
+    ctx.strokeStyle = '#ffd70044';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < trajectory.length; i++) {
+      const p = trajectory[i];
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+
+    const tailLen = Math.min(8, trajectory.length);
+    for (let i = trajectory.length - tailLen; i < trajectory.length; i++) {
+      const alpha = (i - (trajectory.length - tailLen)) / tailLen * 0.4;
+      ctx.strokeStyle = `rgba(255,200,100,${alpha})`;
+      ctx.lineWidth = 2;
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(trajectory[i-1].x, trajectory[i-1].y);
+        ctx.lineTo(trajectory[i].x, trajectory[i].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  drawStone(stonePos.x, stonePos.y, params.stoneMass);
+}
+
+function drawDust() {
+  for (let i = dustParticles.length - 1; i >= 0; i--) {
+    const p = dustParticles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.08;
+    p.life -= 0.015;
+    if (p.life <= 0) { dustParticles.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(${p.cr},${p.cg},${p.cb},${p.life * 0.7})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (1 + (1 - p.life) * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFireParticles() {
+  for (let i = fireParticles.length - 1; i >= 0; i--) {
+    const p = fireParticles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy -= 0.03;
+    p.life -= 0.03;
+    if (p.life <= 0) { fireParticles.splice(i, 1); continue; }
+    const r = 200 + Math.random() * 55;
+    const g = Math.floor(80 + p.life * 120);
+    ctx.fillStyle = `rgba(${r},${g},0,${p.life * 0.8})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawImpactEffect() {
+  if (!impactEffect) return;
+  const ie = impactEffect;
+  ie.time -= 0.016;
+  if (ie.time <= 0) { impactEffect = null; return; }
+
+  const alpha = ie.time / ie.maxTime;
+  const progress = 1 - alpha;
+  if (ie.hit) {
+    ctx.strokeStyle = `rgba(255,120,0,${alpha})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 / 10) * i + progress * 0.5;
+      const r1 = progress * 15 + 3;
+      const r2 = progress * 50 + 8;
+      ctx.beginPath();
+      ctx.moveTo(ie.x + r1 * Math.cos(a), ie.y + r1 * Math.sin(a));
+      ctx.lineTo(ie.x + r2 * Math.cos(a), ie.y + r2 * Math.sin(a));
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = `rgba(255,200,50,${alpha * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(ie.x, ie.y, progress * 25 + 5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = `rgba(120,100,60,${alpha * 0.4})`;
+    ctx.beginPath();
+    ctx.arc(ie.x, ie.y, progress * 25 + 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWindIndicator() {
+  if (windForce === 0) return;
+  const cx = 90;
+  const cy = 50;
+  const len = Math.abs(windForce) * 8;
+
+  ctx.fillStyle = '#ffd70044';
+  ctx.font = '11px SimSun';
+  ctx.textAlign = 'center';
+  ctx.fillText('风', cx, cy - 15);
+
+  ctx.strokeStyle = '#ffd70066';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - len * Math.sign(windForce), cy);
+  ctx.lineTo(cx + len * Math.sign(windForce), cy);
+  ctx.stroke();
+
+  const dir = Math.sign(windForce);
+  ctx.beginPath();
+  ctx.moveTo(cx + len * dir, cy);
+  ctx.lineTo(cx + (len - 6) * dir, cy - 4);
+  ctx.moveTo(cx + len * dir, cy);
+  ctx.lineTo(cx + (len - 6) * dir, cy + 4);
+  ctx.stroke();
+}
+
+function drawScene() {
+  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+  drawSky();
+  drawMountains();
+  drawGround();
+  drawDistanceMarkers();
+  drawTrajectoryPreview();
+  drawWall();
+  drawTrebuchet(armAngle);
+  drawFlyingStone();
+  drawFireParticles();
+  drawDust();
+  drawImpactEffect();
+  drawWindIndicator();
+
+  ctx.fillStyle = '#ffd70088';
+  ctx.font = '12px SimSun';
+  ctx.textAlign = 'left';
+  const params = getParams();
+  const v0 = calcLaunchVelocity(params);
+  ctx.fillText(`预估初速: ${v0.toFixed(1)} 步/秒`, 20, 20);
+  const estRange = v0 * v0 * Math.sin(2 * params.launchAngle * Math.PI / 180) / GRAVITY;
+  ctx.fillText(`预估射程: ${estRange.toFixed(1)} 步`, 20, 36);
+}
+
+function launchStone() {
+  if (gameState !== 'idle') return;
+  gameState = 'swinging';
+  document.getElementById('launch-btn').disabled = true;
+  document.getElementById('hit-msg').textContent = '';
+
+  const params = getParams();
+  const alpha = params.launchAngle * Math.PI / 180;
+  armAngle = -Math.PI * 0.42;
+  targetArmAngle = alpha * 0.65;
+  trajectory = [];
+  currentShot = { params, trajectory: [] };
+
+  animateSwing();
+}
+
+function animateSwing() {
+  const speed = 0.05;
+  const diff = targetArmAngle - armAngle;
+
+  if (Math.abs(diff) > speed) {
+    armAngle += Math.sign(diff) * speed * (1 + Math.abs(diff) * 0.8);
+    drawScene();
+    requestAnimationFrame(animateSwing);
+  } else {
+    armAngle = targetArmAngle;
+    startFlight();
+  }
+}
+
+function startFlight() {
+  const params = getParams();
+  const traj = calcTrajectory(params);
+
+  gameState = 'flying';
+  stonePos = { x: traj.points[0].x, y: traj.points[0].y };
+
+  const v0 = traj.velocity;
+  const alpha = params.launchAngle * Math.PI / 180;
+  const vxPx = v0 * Math.cos(alpha) * PX_PER_METER;
+  const vyPx = -v0 * Math.sin(alpha) * PX_PER_METER;
+
+  stoneVel = { x: vxPx, y: vyPx };
+  trajectory = [{ x: stonePos.x, y: stonePos.y }];
+
+  animateFlight();
+}
+
+function animateFlight() {
+  if (gameState !== 'flying') return;
+
+  const dt = 0.03;
+  const params = getParams();
+  const windAccelPx = windForce * 3.0 * PX_PER_METER;
+  const dragFactor = trebuchet.projectile.airResistance.getDragFactor(params.stoneMass, PX_PER_METER);
+
+  const speedSq = stoneVel.x * stoneVel.x + stoneVel.y * stoneVel.y;
+  const speed = Math.sqrt(speedSq);
+  if (speed > 0.1) {
+    const dragAccel = dragFactor * speedSq;
+    stoneVel.x -= dragAccel * (stoneVel.x / speed) * dt;
+    stoneVel.y -= dragAccel * (stoneVel.y / speed) * dt;
+  }
+
+  stoneVel.x += windAccelPx * dt;
+  stoneVel.y += GRAVITY * PX_PER_METER * dt;
+
+  const prevX = stonePos.x;
+  const prevY = stonePos.y;
+  stonePos.x += stoneVel.x * dt;
+  stonePos.y += stoneVel.y * dt;
+
+  trajectory.push({ x: stonePos.x, y: stonePos.y });
+
+  armAngle += 0.008;
+  if (armAngle > Math.PI * 0.35) armAngle = Math.PI * 0.35;
+
+  if (stonePos.y >= GROUND_Y) {
+    stonePos.y = GROUND_Y;
+    endFlight(stonePos.x, stonePos.y);
+    return;
+  }
+
+  const wx = WALL_X;
+  const ww = WALL_W;
+  const wy = WALL_TOP;
+  if (prevX < wx && stonePos.x >= wx || prevX > wx + ww && stonePos.x <= wx + ww ||
+      (stonePos.x >= wx && stonePos.x <= wx + ww)) {
+    if (stonePos.y >= wy && stonePos.y <= GROUND_Y) {
+      endFlight(stonePos.x, stonePos.y);
+      return;
+    }
+  }
+
+  if (stonePos.x > WORLD_W + 100 || stonePos.x < -100) {
+    endFlight(stonePos.x, Math.min(stonePos.y, GROUND_Y));
+    return;
+  }
+
+  drawScene();
+  requestAnimationFrame(animateFlight);
+}
+
+function endFlight(landX, landY) {
+  gameState = 'impact';
+  const params = getParams();
+  const hit = checkHit(landX, landY);
+
+  const isHit = hit.score > 0;
+  const numDust = isHit ? 30 : 15;
+  for (let i = 0; i < numDust; i++) {
+    dustParticles.push({
+      x: landX + (Math.random() - 0.5) * 10,
+      y: landY + (Math.random() - 0.5) * 5,
+      vx: (Math.random() - 0.5) * (isHit ? 6 : 3),
+      vy: -Math.random() * (isHit ? 5 : 2) - 1,
+      size: Math.random() * 3 + (isHit ? 2 : 1),
+      life: Math.random() * 0.6 + 0.4,
+      cr: isHit ? 180 + Math.random() * 75 : 140,
+      cg: isHit ? 100 + Math.random() * 80 : 120,
+      cb: isHit ? 20 : 80
+    });
+  }
+
+  if (isHit) {
+    for (let i = 0; i < 15; i++) {
+      fireParticles.push({
+        x: landX, y: landY,
+        vx: (Math.random() - 0.5) * 3,
+        vy: -Math.random() * 4 - 1,
+        size: Math.random() * 4 + 2,
+        life: Math.random() * 0.5 + 0.3
+      });
+    }
+    wallDamage.push({ x: landX, y: landY, r: 5 + params.stoneMass / 30 });
+  }
+
+  impactEffect = {
+    x: landX, y: landY, hit: isHit,
+    time: isHit ? 2.0 : 1.0, maxTime: isHit ? 2.0 : 1.0
+  };
+
+  const zoneNames = {
+    'wall_top': '城垛命中',
+    'wall_upper': '城身上部命中',
+    'wall_lower': '城身下部命中',
+    'near_miss': '擦墙近失',
+    'miss': '未命中'
+  };
+
+  const hitMsg = document.getElementById('hit-msg');
+  if (hit.score > 0) {
+    hitMsg.textContent = `${zoneNames[hit.zone]}！+${hit.score}分`;
+    hitMsg.style.color = hit.score >= 100 ? '#ffd700' : hit.score >= 50 ? '#ff8844' : '#ff6644';
+  } else {
+    hitMsg.textContent = '未命中城墙！';
+    hitMsg.style.color = '#ff4444';
+  }
+
+  totalScore += hit.score;
+  document.getElementById('total-score').textContent = totalScore;
+
+  const traj = calcTrajectory(params);
+  const rp = document.getElementById('result-panel');
+  rp.classList.add('show');
+  document.getElementById('r-velocity').textContent = traj.velocity.toFixed(1) + ' 步/秒';
+  document.getElementById('r-energy').textContent = traj.kineticEnergy.toFixed(0) + ' 焦耳';
+  document.getElementById('r-height').textContent = traj.maxHeight.toFixed(1) + ' 步';
+  document.getElementById('r-range').textContent = traj.rangeDistance.toFixed(1) + ' 步';
+  document.getElementById('r-time').textContent = traj.flightTime.toFixed(2) + ' 秒';
+  document.getElementById('r-zone').textContent = zoneNames[hit.zone];
+  document.getElementById('r-score').textContent = hit.score + ' 分';
+
+  shotHistory.unshift({ params, hit, traj, landX, landY });
+  updateHistory();
+  saveToBackend(params, traj, hit);
+
+  let impactFrames = 0;
+  const impactAnim = () => {
+    impactFrames++;
+    armAngle += 0.004;
+    if (armAngle > Math.PI * 0.38) armAngle = Math.PI * 0.38;
+    drawScene();
+    if (impactFrames < 100) {
+      requestAnimationFrame(impactAnim);
+    } else {
+      resetTrebuchet();
+    }
+  };
+  impactAnim();
+}
+
+function resetTrebuchet() {
+  gameState = 'resetting';
+  const resetAnim = () => {
+    armAngle -= 0.025;
+    if (armAngle <= -Math.PI * 0.42) {
+      armAngle = -Math.PI * 0.42;
+      gameState = 'idle';
+      stonePos = null;
+      trajectory = [];
+      document.getElementById('launch-btn').disabled = false;
+      drawScene();
+      return;
+    }
+    drawScene();
+    requestAnimationFrame(resetAnim);
+  };
+  resetAnim();
+}
+
+function updateHistory() {
+  const list = document.getElementById('history-list');
+  list.innerHTML = shotHistory.slice(0, 10).map((s, i) =>
+    `<div class="history-item">
+      #${shotHistory.length - i} 配重${s.params.counterweight}斤 角${s.params.launchAngle}°
+      <span class="h-score">${s.hit.score}分</span>
+    </div>`
+  ).join('');
+}
+
+async function saveToBackend(params, traj, hit) {
+  try {
+    const wpRes = await fetch('/api/weapon-params', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        counterweight: params.counterweight,
+        launch_angle: params.launchAngle,
+        arm_length: params.armLength,
+        sling_length: params.armLength * 0.3,
+        stone_mass: params.stoneMass,
+        release_speed: params.releaseSpeed
+      })
+    });
+    const wpData = await wpRes.json();
+
+    await fetch('/api/ballistic-snapshots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        weapon_params_id: wpData.id,
+        launch_vx: traj.vx,
+        launch_vy: traj.vy,
+        kinetic_energy: traj.kineticEnergy,
+        max_height: traj.maxHeight,
+        range_distance: traj.rangeDistance,
+        flight_time: traj.flightTime,
+        hit_score: hit.score,
+        hit_zone: hit.zone,
+        trajectory: JSON.stringify(trajectory)
+      })
+    });
+  } catch (e) {
+    console.log('保存数据至后端失败:', e);
+  }
+}
+
+function gameLoop() {
+  if (gameState === 'idle') {
+    drawScene();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+drawScene();
+gameLoop();
+loadAncientWeapons();
+</script>
+</body>
+</html>
